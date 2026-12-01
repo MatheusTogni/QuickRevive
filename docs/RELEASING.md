@@ -1,6 +1,6 @@
 # Como publicar uma nova versão
 
-**Todo push na `main` publica uma versão.** O workflow **Build APK** (`.github/workflows/build.yml`) roda os testes unitários, compila o APK assinado e substitui a release `latest` do GitHub. A release contém:
+**Todo push na `master` (ou `main`) publica uma versão.** O workflow **Build APK** (`.github/workflows/build.yml`) roda os testes unitários, compila o APK assinado e substitui a release `latest` do GitHub. A release contém:
 
 - `QuickRevive.apk`: o APK assinado com a chave do projeto;
 - `latest.json`: os metadados lidos pelo atualizador do app, incluindo o SHA-256 do APK.
@@ -61,4 +61,4 @@ As notas da versão exibidas no app são a mensagem do commit. Para publicar de 
 
 - **Nunca perca nem troque a chave e nunca mude o `applicationId`.** Sem a mesma chave, o Android recusa a atualização, e o usuário teria que desinstalar o app e perder as mensagens guardadas.
 - Mudança no banco Room exige subir a versão do `AppDatabase` e escrever uma `Migration`.
-- Todo push na `main` vira release. Trabalho incompleto vai em outra branch.
+- Todo push na `master` vira release. Trabalho incompleto vai em outra branch.
