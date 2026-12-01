@@ -38,7 +38,7 @@ class WhatsAppListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         container.listenerConnected.value = true
-        scope.launch { runCatching { container.applyRetention() } }
+        scope.launch { container.maintenance() }
         // Guarda o que já está na barra de notificações quando o serviço (re)conecta.
         runCatching { activeNotifications }.getOrNull()?.forEach { handle(it) }
     }

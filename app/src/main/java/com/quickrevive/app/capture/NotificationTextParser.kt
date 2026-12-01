@@ -1,6 +1,8 @@
 package com.quickrevive.app.capture
 
 import com.quickrevive.app.domain.MessageKind
+import com.quickrevive.app.domain.Names
+import com.quickrevive.app.domain.ReplyNotice
 import com.quickrevive.app.domain.MediaPlaceholder
 
 /** Uma mensagem dentro de uma notificação, já sem nenhum tipo do Android (testável na JVM). */
@@ -72,14 +74,14 @@ object NotificationTextParser {
         val conversation = cleanTitle(n.conversationTitle)
         val title = cleanTitle(n.title)
         return n.messages.mapNotNull { m ->
-            val sender = m.sender?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val sender = Names.clean(m.sender) ?: return@mapNotNull null
             val text = m.text?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             if (isSystemText(text)) return@mapNotNull null
             val isGroup = n.isGroupConversation && conversation != null
             // Conversa individual: o nome do contato é o próprio remetente.
             val chat = if (isGroup) conversation!! else (conversation ?: title ?: sender)
             if (chat.lowercase() in systemTitles) return@mapNotNull null
-            ParsedMessage(chat, sender, text, m.timestamp, isGroup, MediaPlaceholder.kindOf(text))
+            build(chat, sender, text, m.timestamp, isGroup)
         }
     }
 
@@ -96,19 +98,29 @@ object NotificationTextParser {
             at > 0 -> {
                 val sender = title.substring(0, at).trim()
                 val group = title.substring(at + 3).trim()
-                listOf(ParsedMessage(group, sender, text, n.postedAt, true, MediaPlaceholder.kindOf(text)))
+                listOfNotNull(build(group, sender, text, n.postedAt, true))
             }
             colon > 0 -> {
                 val group = title.substring(0, colon).trim()
                 val sender = title.substring(colon + 2).trim()
-                listOf(ParsedMessage(group, sender, text, n.postedAt, true, MediaPlaceholder.kindOf(text)))
+                listOfNotNull(build(group, sender, text, n.postedAt, true))
             }
-            else -> listOf(ParsedMessage(title, title, text, n.postedAt, false, MediaPlaceholder.kindOf(text)))
+            else -> listOfNotNull(build(title, title, text, n.postedAt, false))
         }
     }
 
+    /** Monta a mensagem com nomes normalizados e o remetente certo nas notificações de resposta. */
+    private fun build(chat: String, sender: String, text: String, timestamp: Long, isGroup: Boolean): ParsedMessage? {
+        val cleanChat = Names.clean(chat) ?: return null
+        val (fixedSender, fixedText) = ReplyNotice.fix(Names.clean(sender) ?: cleanChat, text)
+        // Resposta numa conversa individual sem o nome no texto: quem respondeu é o próprio contato.
+        val realSender = if (fixedSender == ReplyNotice.UNKNOWN && !isGroup) cleanChat else fixedSender
+        if (fixedText.isBlank()) return null
+        return ParsedMessage(cleanChat, realSender, fixedText, timestamp, isGroup, MediaPlaceholder.kindOf(fixedText))
+    }
+
     fun cleanTitle(raw: String?): String? =
-        raw?.replace(countSuffix, "")?.trim()?.takeIf { it.isNotEmpty() }
+        Names.clean(raw)?.replace(countSuffix, "")?.trim()?.takeIf { it.isNotEmpty() }
 
     fun isSystemText(text: String): Boolean {
         val t = text.lowercase().trim()

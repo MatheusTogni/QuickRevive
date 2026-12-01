@@ -1,5 +1,6 @@
 package com.quickrevive.app.data.repo
 
+import com.quickrevive.app.capture.NotificationTextParser
 import com.quickrevive.app.capture.ParsedMessage
 import com.quickrevive.app.data.db.AppDatabase
 import com.quickrevive.app.data.db.ChatSummary
@@ -7,7 +8,10 @@ import com.quickrevive.app.data.db.MessageEntity
 import com.quickrevive.app.domain.Candidate
 import com.quickrevive.app.domain.DeletionDetector
 import com.quickrevive.app.domain.MessageKey
+import com.quickrevive.app.domain.MediaPlaceholder
 import com.quickrevive.app.domain.MessageKind
+import com.quickrevive.app.domain.Names
+import com.quickrevive.app.domain.ReplyNotice
 import com.quickrevive.app.domain.RetentionPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -79,6 +83,32 @@ class MessageRepository(db: AppDatabase) {
         )
         val id = dao.insert(placeholder)
         if (id == -1L) DeletionResult.AlreadyHandled else DeletionResult.Unknown(placeholder.copy(id = id))
+    }
+
+    /**
+     * Arruma mensagens guardadas com nomes "sujos" (caracteres invisíveis, contador no título) ou com
+     * "↳ Você recebeu uma resposta" no lugar do remetente, e junta as conversas que ficaram separadas.
+     * Não faz nada quando já está tudo certo, então pode rodar a cada abertura.
+     */
+    suspend fun repairNames() = lock.withLock {
+        for (chat in dao.distinctChats()) {
+            val clean = NotificationTextParser.cleanTitle(chat) ?: continue
+            if (clean != chat) dao.renameChat(chat, clean)
+        }
+        for (sender in dao.distinctSenders()) {
+            if (ReplyNotice.isReplyLabel(sender)) {
+                for (m in dao.bySender(sender)) {
+                    val text = m.text ?: continue
+                    var (s, t) = ReplyNotice.fix(sender, text)
+                    if (s == ReplyNotice.UNKNOWN && !m.isGroup) s = m.chat
+                    dao.updateSenderAndText(m.id, s, t, MediaPlaceholder.kindOf(t).name)
+                }
+            } else {
+                val clean = Names.clean(sender) ?: continue
+                if (clean != sender) dao.renameSender(sender, clean)
+            }
+        }
+        dao.deleteDuplicates()
     }
 
     suspend fun applyRetention(days: Int, now: Long = System.currentTimeMillis()): Int {

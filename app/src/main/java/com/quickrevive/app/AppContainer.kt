@@ -36,4 +36,10 @@ class AppContainer(context: Context) {
     suspend fun applyRetention() {
         messages.applyRetention(settings.retentionDays.first())
     }
+
+    /** Manutenção ao abrir o app ou religar o serviço: junta conversas duplicadas e aplica a retenção. */
+    suspend fun maintenance() {
+        runCatching { messages.repairNames() }
+        runCatching { applyRetention() }
+    }
 }

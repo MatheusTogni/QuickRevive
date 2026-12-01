@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
             // Toda vez que o app abre: verifica em segundo plano, sem travar a tela.
             // Se houver versão nova, aparece um aviso na parte de baixo (UpdatePrompt).
             container.updateManager.check()
-            lifecycleScope.launch { runCatching { container.applyRetention() } }
+            lifecycleScope.launch { container.maintenance() }
         }
     }
 

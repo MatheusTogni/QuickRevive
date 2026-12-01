@@ -69,6 +69,43 @@ interface MessageDao {
     @Query("DELETE FROM messages WHERE deleted = 0 AND captured_at < :cutoff")
     suspend fun deleteCommonOlderThan(cutoff: Long): Int
 
+    // ---- Reparo de nomes (mensagens guardadas antes da normalização) ----
+
+    @Query("SELECT DISTINCT chat FROM messages")
+    suspend fun distinctChats(): List<String>
+
+    @Query("SELECT DISTINCT sender FROM messages")
+    suspend fun distinctSenders(): List<String>
+
+    @Query("UPDATE messages SET chat = :to WHERE chat = :from")
+    suspend fun renameChat(from: String, to: String)
+
+    @Query("UPDATE messages SET sender = :to WHERE sender = :from")
+    suspend fun renameSender(from: String, to: String)
+
+    @Query("SELECT * FROM messages WHERE sender = :sender")
+    suspend fun bySender(sender: String): List<MessageEntity>
+
+    @Query("UPDATE messages SET sender = :sender, text = :text, kind = :kind WHERE id = :id")
+    suspend fun updateSenderAndText(id: Long, sender: String, text: String, kind: String)
+
+    /**
+     * Remove cópias da mesma mensagem (mesma conversa, remetente, horário e texto) que ficaram
+     * em duplicidade depois de juntar nomes. Mantém a apagada, se houver, senão a mais antiga.
+     */
+    @Query(
+        """
+        DELETE FROM messages
+        WHERE deleted = 0 AND EXISTS (
+            SELECT 1 FROM messages o
+            WHERE o.chat = messages.chat AND o.sender = messages.sender
+              AND o.posted_at = messages.posted_at AND IFNULL(o.text, '') = IFNULL(messages.text, '')
+              AND o.id <> messages.id AND (o.deleted = 1 OR o.id < messages.id)
+        )
+        """
+    )
+    suspend fun deleteDuplicates(): Int
+
     @Query("DELETE FROM messages WHERE id = :id")
     suspend fun deleteById(id: Long)
 
