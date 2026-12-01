@@ -1,11 +1,11 @@
 # Como publicar uma nova versão
 
-**Todo push na `master` (ou `main`) publica uma versão.** O workflow **Build APK** (`.github/workflows/build.yml`) roda os testes unitários, compila o APK assinado e substitui a release `latest` do GitHub. A release contém:
+**Todo push na `master` (ou `main`) publica uma versão.** O workflow **Build APK** (`.github/workflows/build.yml`) compila o APK assinado e substitui a release `latest` do GitHub. A release contém:
 
 - `QuickRevive.apk`: o APK assinado com a chave do projeto;
 - `latest.json`: os metadados lidos pelo atualizador do app, incluindo o SHA-256 do APK.
 
-Se um teste falhar, nada é publicado.
+O workflow não roda os testes, para ser mais rápido. Se o código não compilar, nada é publicado. Ao mexer no parser ou no detector de apagadas (`capture/`, `domain/`), rode os testes antes de subir: `./gradlew testDebugUnitTest`.
 
 ## Configuração única
 

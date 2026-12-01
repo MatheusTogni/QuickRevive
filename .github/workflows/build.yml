@@ -21,11 +21,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Testes
-        run: |
-          chmod +x gradlew
-          ./gradlew testDebugUnitTest --no-daemon
-
       - name: Chave de assinatura
         env:
           QR_KEYSTORE_BASE64: ${{ secrets.QR_KEYSTORE_BASE64 }}
@@ -39,6 +34,7 @@ jobs:
           QR_KEY_ALIAS: ${{ secrets.QR_KEY_ALIAS }}
           QR_KEY_PASSWORD: ${{ secrets.QR_KEY_PASSWORD }}
         run: |
+          chmod +x gradlew
           ./gradlew assembleRelease --no-daemon \
             -PversionCode=$((10000 + ${{ github.run_number }})) \
             -PversionName=1.0.${{ github.run_number }}

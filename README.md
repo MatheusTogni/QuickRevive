@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/icon.png" width="160" alt="Ícone do Quick Revive">
+</p>
+
 <h1 align="center">Quick Revive</h1>
 
 <p align="center">
