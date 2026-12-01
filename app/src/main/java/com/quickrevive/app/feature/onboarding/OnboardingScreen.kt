@@ -180,8 +180,7 @@ fun OnboardingScreen(onSkip: () -> Unit) {
             Text(
                 "• Tudo fica só no seu celular: o app não tem conta nem servidor.\n" +
                     "• Só é guardado o que chega como notificação. Conversa aberta na tela, conversa silenciada ou notificações do WhatsApp desligadas não são capturadas.\n" +
-                    "• Fotos, áudios e vídeos não são guardados, só o aviso de que foram enviados.
-" +
+                    "• Fotos, áudios e vídeos não são guardados, só o aviso de que foram enviados.\n" +
                     "• Uma mensagem só aparece em Apagadas depois que você abre a conversa no WhatsApp e o app vê o aviso de apagada.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = QrColors.TextDim,
