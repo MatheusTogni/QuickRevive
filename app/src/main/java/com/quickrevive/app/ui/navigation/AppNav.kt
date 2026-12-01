@@ -60,8 +60,8 @@ private object Routes {
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab(Routes.DELETED, "Apagadas", Icons.Rounded.AutoDelete),
     Tab(Routes.CHATS, "Conversas", Icons.Rounded.Forum),
+    Tab(Routes.DELETED, "Apagadas", Icons.Rounded.AutoDelete),
     Tab(Routes.SETTINGS, "Ajustes", Icons.Rounded.Settings),
 )
 
@@ -135,7 +135,7 @@ private fun MainShell() {
     ) { padding ->
         NavHost(
             navController = nav,
-            startDestination = Routes.DELETED,
+            startDestination = Routes.CHATS,
             // Consome os insets já aplicados, para telas com statusBarsPadding não somarem duas vezes.
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
@@ -146,7 +146,10 @@ private fun MainShell() {
                 )
             }
             composable(Routes.CHATS) {
-                ChatsScreen(onOpenChat = { nav.navigate(Routes.chat(it)) { launchSingleTop = true } })
+                ChatsScreen(
+                    onOpenChat = { nav.navigate(Routes.chat(it)) { launchSingleTop = true } },
+                    onOpenSetup = { nav.navigate(Routes.SETUP) { launchSingleTop = true } },
+                )
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onOpenSetup = { nav.navigate(Routes.SETUP) { launchSingleTop = true } })

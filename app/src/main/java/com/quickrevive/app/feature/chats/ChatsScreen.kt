@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +34,10 @@ import com.quickrevive.app.data.db.ChatSummary
 import com.quickrevive.app.domain.Formatters
 import com.quickrevive.app.ui.appViewModel
 import com.quickrevive.app.ui.components.Avatar
+import com.quickrevive.app.feature.onboarding.rememberCaptureStatus
 import com.quickrevive.app.ui.components.EmptyState
+import com.quickrevive.app.ui.components.Notice
+import com.quickrevive.app.ui.components.QrCard
 import com.quickrevive.app.ui.components.ScreenHeader
 import com.quickrevive.app.ui.components.SearchField
 import com.quickrevive.app.ui.components.Tag
@@ -54,8 +58,9 @@ class ChatsViewModel(c: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun ChatsScreen(onOpenChat: (String) -> Unit) {
+fun ChatsScreen(onOpenChat: (String) -> Unit, onOpenSetup: () -> Unit) {
     val vm = appViewModel { ChatsViewModel(it) }
+    val status = rememberCaptureStatus()
     val chats by vm.chats.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
 
@@ -66,6 +71,20 @@ fun ChatsScreen(onOpenChat: (String) -> Unit) {
         item {
             ScreenHeader(title = "Conversas", subtitle = "Tudo o que o app guardou do WhatsApp")
             Spacer(Modifier.height(10.dp))
+            if (!status.listenerEnabled) {
+                QrCard(
+                    title = "Captura desligada",
+                    icon = Icons.Rounded.NotificationsOff,
+                    accent = QrColors.Warning,
+                    onClick = onOpenSetup,
+                ) {
+                    Notice(
+                        "O acesso às notificações está desligado, então nenhuma mensagem nova está sendo guardada. Toque para ligar.",
+                        color = QrColors.Warning,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             SearchField(query, onChange = { vm.query.value = it }, placeholder = "Buscar conversa ou mensagem")
             Spacer(Modifier.height(8.dp))
         }
