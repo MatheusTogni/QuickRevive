@@ -7,10 +7,12 @@ app/src/main/java/com/quickrevive/app/
 ├── QuickReviveApp.kt, AppContainer.kt, MainActivity.kt   DI manual (mesmo padrão da Rainha Carmesim)
 ├── capture/
 │   ├── WhatsAppListenerService.kt   NotificationListenerService: lê só com.whatsapp
+│   ├── WhatsAppScreenService.kt     AccessibilityService: confirma exclusões lendo a conversa aberta
 │   ├── NotificationTextParser.kt    notificação "crua" → mensagens (código puro, testado)
 │   └── CaptureSetup.kt              checagem das liberações e atalhos para as telas do sistema
 ├── domain/
 │   ├── DeletionDetector.kt          reconhece "Esta mensagem foi apagada" e escolhe a original
+│   ├── ScreenDeletionMatcher.kt     balões da tela × mensagens pendentes (código puro, testado)
 │   ├── MessageKey.kt                chave de deduplicação
 │   ├── MediaPlaceholder.kt          "📷 Foto", "🎤 Mensagem de voz"… → tipo MEDIA
 │   ├── RetentionPolicy.kt, Formatters.kt
@@ -37,6 +39,24 @@ app/src/main/java/com/quickrevive/app/
 5. A marcação guarda uma `deletion_key` única. O aviso de apagada continua aparecendo nas próximas atualizações da notificação, e essa chave impede que ele seja processado de novo (o que marcaria outra mensagem).
 6. Todo o processamento passa por um `Mutex` no `MessageRepository`, porque as notificações chegam em rajadas.
 
+## Exclusão sem aviso: pendentes e confirmação pela tela
+
+As versões atuais do WhatsApp não trocam o texto da notificação por "Esta mensagem foi apagada": quando alguém apaga, a notificação simplesmente some. Ela também some quando a conversa é lida (no celular ou no WhatsApp Web), e o Android não dá nenhum sinal que separe os dois casos. Por isso a detecção tem duas etapas:
+
+1. **Pendente.** O `WhatsAppListenerService` marca `pending_since` nas mensagens já guardadas quando:
+   - a notificação é removida (`onNotificationRemoved`, qualquer motivo); ou
+   - a notificação é atualizada e uma mensagem que estava nela não está mais.
+
+   Pendente não aparece em lugar nenhum da interface.
+2. **Confirmação.** O `WhatsAppScreenService` (serviço de acessibilidade, só `com.whatsapp`) lê a tela quando há pendentes e a tela é uma conversa (tem caixa de digitar):
+   - a conversa é identificada pelo título (`com.whatsapp:id/conversation_contact_name`). Se esse id mudar, vale o texto no topo da tela que bata com exatamente uma conversa pendente;
+   - cada texto vira um balão com o horário (hh:mm) do próprio balão. O serviço sobe até 4 níveis e para no primeiro que tiver exatamente um horário embaixo;
+   - o `ScreenDeletionMatcher` compara por minuto. Um balão de apagada no mesmo minuto confirma a pendente (marca como apagada e avisa). Um balão com o mesmo texto e minuto tira da espera, porque foi só leitura. Mais pendentes do que balões apagados no minuto é ambíguo, e todas continuam esperando.
+
+Pendentes sem confirmação expiram depois de 3 dias (`expirePending`, na manutenção). Limitações:
+- a confirmação só acontece quando o usuário abre a conversa no celular;
+- só se compara o horário até o minuto, sem o dia.
+
 ## Por que o app perde mensagens às vezes
 
 - **Conversa aberta ou silenciada:** o WhatsApp não gera notificação, então não há o que ler.
@@ -56,6 +76,7 @@ Uma tabela, `messages`:
 | `posted_at` | horário da mensagem segundo o WhatsApp |
 | `captured_at` | quando o app guardou a mensagem (base da retenção) |
 | `deleted`, `deleted_at`, `deletion_key` | marcação de apagada |
+| `pending_since` | notificação sumiu sem aviso; espera a confirmação pela tela (v2) |
 
 A retenção remove só as mensagens **não** apagadas com `captured_at` mais antigo que o corte. Ela roda quando o serviço conecta, quando o app abre e quando o usuário muda a opção.
 
@@ -66,6 +87,7 @@ Mudanças no esquema exigem subir a `version` do `AppDatabase` e escrever uma `M
 | Permissão | Para quê |
 |---|---|
 | Acesso às notificações (`BIND_NOTIFICATION_LISTENER_SERVICE`) | ler as notificações do WhatsApp; liberada pelo usuário nas configurações |
+| Acessibilidade (`BIND_ACCESSIBILITY_SERVICE`) | confirmar exclusões lendo a conversa aberta no WhatsApp; ativada pelo usuário nas configurações |
 | `POST_NOTIFICATIONS` | aviso de mensagem apagada (opcional) |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | pedir a exclusão da otimização de bateria |
 | `INTERNET`, `REQUEST_INSTALL_PACKAGES` | atualizador |

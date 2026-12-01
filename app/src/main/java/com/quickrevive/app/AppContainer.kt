@@ -41,5 +41,6 @@ class AppContainer(context: Context) {
     suspend fun maintenance() {
         runCatching { messages.repairNames() }
         runCatching { applyRetention() }
+        runCatching { messages.expirePending() }
     }
 }

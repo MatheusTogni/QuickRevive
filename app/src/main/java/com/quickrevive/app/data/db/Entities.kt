@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
         Index(value = ["deletion_key"], unique = true),
         Index(value = ["chat", "posted_at"]),
         Index(value = ["deleted", "deleted_at"]),
+        Index(value = ["pending_since"]),
     ],
 )
 data class MessageEntity(
@@ -33,6 +34,11 @@ data class MessageEntity(
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
     /** Chave do aviso "apagada" que marcou esta mensagem; impede marcar duas mensagens pelo mesmo aviso. */
     @ColumnInfo(name = "deletion_key") val deletionKey: String? = null,
+    /**
+     * Quando a notificação desta mensagem sumiu sem aviso. O WhatsApp faz isso tanto ao apagar quanto
+     * ao ler a conversa; a mensagem fica pendente até o serviço de acessibilidade ver a conversa.
+     */
+    @ColumnInfo(name = "pending_since") val pendingSince: Long? = null,
 )
 
 /** Linha da lista de conversas. */

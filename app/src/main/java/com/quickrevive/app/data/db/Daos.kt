@@ -25,8 +25,25 @@ interface MessageDao {
     )
     suspend fun candidates(chat: String, sender: String, from: Long): List<MessageEntity>
 
-    @Query("UPDATE messages SET deleted = 1, deleted_at = :at, deletion_key = :deletionKey WHERE id = :id")
+    @Query("UPDATE messages SET deleted = 1, deleted_at = :at, deletion_key = :deletionKey, pending_since = NULL WHERE id = :id")
     suspend fun markDeleted(id: Long, at: Long, deletionKey: String)
+
+    // ---- Pendentes: notificação sumiu, falta a tela do WhatsApp confirmar ----
+
+    @Query("UPDATE messages SET pending_since = :at WHERE msg_key IN (:keys) AND deleted = 0 AND pending_since IS NULL")
+    suspend fun markPending(keys: List<String>, at: Long): Int
+
+    @Query("SELECT * FROM messages WHERE chat = :chat AND pending_since IS NOT NULL AND deleted = 0")
+    suspend fun pendingOf(chat: String): List<MessageEntity>
+
+    @Query("SELECT DISTINCT chat FROM messages WHERE pending_since IS NOT NULL AND deleted = 0")
+    fun pendingChats(): Flow<List<String>>
+
+    @Query("UPDATE messages SET pending_since = NULL WHERE id IN (:ids)")
+    suspend fun clearPending(ids: List<Long>)
+
+    @Query("UPDATE messages SET pending_since = NULL WHERE pending_since IS NOT NULL AND pending_since < :cutoff")
+    suspend fun expirePending(cutoff: Long): Int
 
     @Query("SELECT * FROM messages WHERE id = :id")
     suspend fun byId(id: Long): MessageEntity?

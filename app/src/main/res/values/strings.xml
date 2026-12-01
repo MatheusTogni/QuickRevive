@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Quick Revive</string>
     <string name="listener_label">Quick Revive: guardar mensagens do WhatsApp</string>
+    <string name="screen_service_label">Quick Revive: confirmar mensagens apagadas</string>
+    <string name="screen_service_description">Quando a notificação de uma mensagem some, o Quick Revive não sabe se ela foi apagada ou se você leu a conversa. Com esta opção, ao abrir a conversa no WhatsApp, ele olha se aparece \"Esta mensagem foi apagada\" no lugar dela. Só lê a tela do WhatsApp, só enquanto há mensagens esperando confirmação, e não guarda nada do que vê.</string>
 </resources>

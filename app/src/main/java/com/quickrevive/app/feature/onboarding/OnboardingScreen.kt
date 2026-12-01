@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -126,9 +127,30 @@ fun OnboardingScreen(onSkip: () -> Unit) {
             }
         }
 
+        Step(
+            number = 2,
+            title = "Confirmar mensagens apagadas",
+            text = "O WhatsApp não avisa quando alguém apaga uma mensagem: ele só some com a notificação, igual quando você lê a conversa. " +
+                "Com esta opção, ao abrir a conversa no WhatsApp, o app vê se aparece \"Esta mensagem foi apagada\" e só então mostra a mensagem em Apagadas. " +
+                "Na lista que abrir, toque em Quick Revive (pode estar em \"Apps instalados\" ou \"Serviços baixados\") e ative.",
+            icon = Icons.Rounded.Visibility,
+            done = status.screenServiceEnabled,
+            actionLabel = "Abrir acessibilidade",
+            onAction = { context.startActivity(CaptureSetup.accessibilitySettingsIntent()) },
+        ) {
+            if (CaptureSetup.needsRestrictedSettingsHint && !status.screenServiceEnabled) {
+                Spacer(Modifier.height(8.dp))
+                Notice(
+                    "Se o Android disser \"configuração restrita\", faça o mesmo do passo 1: Info do app, três pontinhos (⋮), \"Permitir configurações restritas\".",
+                    icon = Icons.Rounded.Lock,
+                    color = QrColors.Warning,
+                )
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Step(
-                number = 2,
+                number = 3,
                 title = "Avisos de mensagem apagada",
                 text = "Opcional. Permite que o app avise na hora quando alguém apagar uma mensagem.",
                 icon = Icons.Rounded.Shield,
@@ -142,7 +164,7 @@ fun OnboardingScreen(onSkip: () -> Unit) {
         }
 
         Step(
-            number = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) 3 else 2,
+            number = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) 4 else 3,
             title = "Rodar sem restrição de bateria",
             text = "Recomendado. Alguns celulares (Xiaomi, Samsung, Motorola) desligam apps em segundo plano e o app perde mensagens.",
             icon = Icons.Rounded.BatteryChargingFull,
@@ -158,7 +180,9 @@ fun OnboardingScreen(onSkip: () -> Unit) {
             Text(
                 "• Tudo fica só no seu celular: o app não tem conta nem servidor.\n" +
                     "• Só é guardado o que chega como notificação. Conversa aberta na tela, conversa silenciada ou notificações do WhatsApp desligadas não são capturadas.\n" +
-                    "• Fotos, áudios e vídeos não são guardados, só o aviso de que foram enviados.",
+                    "• Fotos, áudios e vídeos não são guardados, só o aviso de que foram enviados.
+" +
+                    "• Uma mensagem só aparece em Apagadas depois que você abre a conversa no WhatsApp e o app vê o aviso de apagada.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = QrColors.TextDim,
             )

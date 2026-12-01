@@ -14,6 +14,8 @@ import androidx.core.content.ContextCompat
 /** Situação de cada liberação que a captura precisa. */
 data class CaptureStatus(
     val listenerEnabled: Boolean,
+    /** Serviço de acessibilidade que confirma as exclusões olhando a conversa no WhatsApp. */
+    val screenServiceEnabled: Boolean,
     val notificationsAllowed: Boolean,
     val batteryUnrestricted: Boolean,
     val whatsappInstalled: Boolean,
@@ -24,6 +26,7 @@ object CaptureSetup {
 
     fun status(context: Context) = CaptureStatus(
         listenerEnabled = WhatsAppListenerService.isEnabled(context),
+        screenServiceEnabled = WhatsAppScreenService.isEnabled(context),
         notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
         batteryUnrestricted = context.getSystemService(PowerManager::class.java)
@@ -36,6 +39,9 @@ object CaptureSetup {
 
     fun listenerSettingsIntent(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun accessibilitySettingsIntent(): Intent =
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun appDetailsIntent(context: Context): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))

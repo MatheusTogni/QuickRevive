@@ -11,8 +11,11 @@ import com.quickrevive.app.domain.MessageKey
 import com.quickrevive.app.domain.MediaPlaceholder
 import com.quickrevive.app.domain.MessageKind
 import com.quickrevive.app.domain.Names
+import com.quickrevive.app.domain.PendingCandidate
 import com.quickrevive.app.domain.ReplyNotice
 import com.quickrevive.app.domain.RetentionPolicy
+import com.quickrevive.app.domain.ScreenBubble
+import com.quickrevive.app.domain.ScreenDeletionMatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,6 +41,9 @@ class MessageRepository(db: AppDatabase) {
     fun deleted(query: String): Flow<List<MessageEntity>> = dao.deleted(query.trim())
     val count: Flow<Int> = dao.count()
     val deletedCount: Flow<Int> = dao.deletedCount()
+
+    /** Conversas com mensagens esperando a tela do WhatsApp confirmar se foram apagadas. */
+    val pendingChats: Flow<List<String>> = dao.pendingChats()
 
     /** Guarda a mensagem; retorna false se ela já estava guardada. */
     suspend fun save(m: ParsedMessage, now: Long = System.currentTimeMillis()): Boolean = lock.withLock {
@@ -84,6 +90,41 @@ class MessageRepository(db: AppDatabase) {
         val id = dao.insert(placeholder)
         if (id == -1L) DeletionResult.AlreadyHandled else DeletionResult.Unknown(placeholder.copy(id = id))
     }
+
+    /**
+     * A notificação dessas mensagens sumiu sem aviso: pode ter sido exclusão ou leitura. Ficam
+     * pendentes até o serviço de acessibilidade ver a conversa. Só marca as que já estão guardadas.
+     */
+    suspend fun markPending(messages: List<ParsedMessage>, now: Long = System.currentTimeMillis()): Int = lock.withLock {
+        val keys = messages.map { MessageKey.of(it.chat, it.sender, it.timestamp, it.text) }
+        if (keys.isEmpty()) 0 else dao.markPending(keys, now)
+    }
+
+    /**
+     * Confere as pendentes de [chat] com os balões que estão na tela do WhatsApp. Marca como apagadas
+     * as confirmadas e tira da espera as que continuam lá. Retorna as que foram marcadas agora.
+     */
+    suspend fun applyScreen(chat: String, bubbles: List<ScreenBubble>, now: Long = System.currentTimeMillis()): List<MessageEntity> = lock.withLock {
+        val pending = dao.pendingOf(chat)
+        if (pending.isEmpty()) return@withLock emptyList()
+        val verdict = ScreenDeletionMatcher.match(pending.map { PendingCandidate(it.id, it.postedAt, it.text) }, bubbles)
+        if (verdict.stillThere.isNotEmpty()) dao.clearPending(verdict.stillThere)
+        val byId = pending.associateBy { it.id }
+        verdict.confirmDeleted.mapNotNull { id ->
+            val m = byId[id] ?: return@mapNotNull null
+            val deletionKey = MessageKey.ofDeletion(m.chat, m.sender, m.postedAt)
+            if (dao.deletionKeyExists(deletionKey)) {
+                dao.clearPending(listOf(id))
+                return@mapNotNull null
+            }
+            dao.markDeleted(id, now, deletionKey)
+            dao.byId(id)
+        }
+    }
+
+    /** Pendentes que ninguém confirmou depois da janela em que o WhatsApp deixa apagar para todos. */
+    suspend fun expirePending(now: Long = System.currentTimeMillis()): Int =
+        dao.expirePending(now - DeletionDetector.FALLBACK_WINDOW_MS)
 
     /**
      * Arruma mensagens guardadas com nomes "sujos" (caracteres invisíveis, contador no título) ou com

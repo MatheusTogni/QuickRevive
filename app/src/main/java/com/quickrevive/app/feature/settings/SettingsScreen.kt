@@ -123,11 +123,12 @@ fun SettingsScreen(onOpenSetup: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 InfoRow("Acesso às notificações", if (status.listenerEnabled) "liberado" else "bloqueado")
+                InfoRow("Confirmar apagadas (acessibilidade)", if (status.screenServiceEnabled) "ligado" else "desligado")
                 InfoRow("Bateria sem restrição", if (status.batteryUnrestricted) "sim" else "não")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     InfoRow("Permissão de avisos", if (status.notificationsAllowed) "liberada" else "bloqueada")
                 }
-                if (!status.listenerEnabled || !status.batteryUnrestricted) {
+                if (!status.listenerEnabled || !status.screenServiceEnabled || !status.batteryUnrestricted) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth()) { Text("Abrir passo a passo") }
                 } else {

@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -17,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Lê as notificações do WhatsApp e guarda as mensagens. Só olha o pacote `com.whatsapp`;
@@ -34,6 +36,9 @@ class WhatsAppListenerService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val container get() = (application as QuickReviveApp).container
+
+    /** Últimas mensagens vistas em cada notificação (pela `key`), para notar quando uma some. */
+    private val lastSeen = ConcurrentHashMap<String, List<ParsedMessage>>()
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -54,21 +59,49 @@ class WhatsAppListenerService : NotificationListenerService() {
         handle(sbn)
     }
 
+    /**
+     * O WhatsApp não avisa quando alguém apaga uma mensagem: ele só remove a notificação. Como ele
+     * também remove ao ler a conversa, as mensagens ficam só pendentes; quem confirma é o
+     * [WhatsAppScreenService], olhando a conversa aberta.
+     */
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {
+        if (sbn.packageName != WHATSAPP) return
+        val previous = lastSeen.remove(sbn.key)
+        val messages = parse(sbn) ?: previous ?: return
+        markPending(messages)
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
     }
 
-    private fun handle(sbn: StatusBarNotification) {
-        if (sbn.packageName != WHATSAPP) return
+    private fun parse(sbn: StatusBarNotification): List<ParsedMessage>? {
         val raw = try {
             toRaw(sbn.notification)
         } catch (e: Exception) {
             Log.w(TAG, "Notificação do WhatsApp em formato inesperado", e)
-            return
+            return null
         }
-        val parsed = NotificationTextParser.parse(raw)
-        if (parsed.isEmpty()) return
+        return NotificationTextParser.parse(raw).takeIf { it.isNotEmpty() }
+    }
+
+    private fun markPending(messages: List<ParsedMessage>) {
+        val real = messages.filterNot { DeletionDetector.isDeletionText(it.text) }
+        if (real.isEmpty()) return
+        scope.launch {
+            runCatching { container.messages.markPending(real) }
+                .onFailure { Log.w(TAG, "Falha ao marcar pendentes", it) }
+        }
+    }
+
+    private fun handle(sbn: StatusBarNotification) {
+        if (sbn.packageName != WHATSAPP) return
+        val parsed = parse(sbn) ?: return
+
+        // Mensagem que estava na notificação e sumiu dela numa atualização: pode ter sido apagada.
+        val previous = lastSeen.put(sbn.key, parsed)
+        if (previous != null) markPending(previous - parsed.toSet())
 
         scope.launch {
             val ignored = container.settings.ignoredChats.first()

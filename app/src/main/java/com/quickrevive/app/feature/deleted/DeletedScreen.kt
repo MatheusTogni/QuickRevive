@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -76,6 +77,21 @@ fun DeletedScreen(onOpenChat: (String) -> Unit, onOpenSetup: () -> Unit) {
                 }
             }
         }
+        if (status.listenerEnabled && !status.screenServiceEnabled) {
+            item {
+                QrCard(
+                    title = "Confirmação de apagadas desligada",
+                    icon = Icons.Rounded.VisibilityOff,
+                    accent = QrColors.Warning,
+                    onClick = onOpenSetup,
+                ) {
+                    Notice(
+                        "O WhatsApp só some com a notificação quando alguém apaga uma mensagem. Para elas aparecerem aqui, ative a confirmação pela acessibilidade. Toque para ver o passo a passo.",
+                        color = QrColors.Warning,
+                    )
+                }
+            }
+        }
         item { SearchField(query, onChange = { vm.query.value = it }, placeholder = "Buscar por nome ou texto") }
 
         val list = items
@@ -86,7 +102,7 @@ fun DeletedScreen(onOpenChat: (String) -> Unit, onOpenSetup: () -> Unit) {
                     icon = Icons.Rounded.AutoDelete,
                     title = if (query.isBlank()) "Nenhuma mensagem apagada ainda" else "Nada encontrado",
                     message = if (query.isBlank()) {
-                        "Quando alguém apagar uma mensagem que o app já tinha guardado, ela aparece aqui."
+                        "Quando alguém apagar uma mensagem que o app já tinha guardado, ela aparece aqui depois que você abrir a conversa no WhatsApp."
                     } else "Tente outro nome ou trecho da mensagem.",
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                 )
