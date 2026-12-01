@@ -1,0 +1,80 @@
+package com.quickrevive.app.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface MessageDao {
+    /** Retorna -1 quando a chave já existe (mensagem repetida da mesma notificação). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(message: MessageEntity): Long
+
+    @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE deletion_key = :key)")
+    suspend fun deletionKeyExists(key: String): Boolean
+
+    @Query(
+        """
+        SELECT * FROM messages
+        WHERE chat = :chat AND sender = :sender AND deleted = 0 AND posted_at >= :from
+        ORDER BY posted_at DESC
+        LIMIT 200
+        """
+    )
+    suspend fun candidates(chat: String, sender: String, from: Long): List<MessageEntity>
+
+    @Query("UPDATE messages SET deleted = 1, deleted_at = :at, deletion_key = :deletionKey WHERE id = :id")
+    suspend fun markDeleted(id: Long, at: Long, deletionKey: String)
+
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun byId(id: Long): MessageEntity?
+
+    @Query(
+        """
+        SELECT m.chat AS chat,
+               MAX(m.is_group) AS is_group,
+               MAX(m.posted_at) AS last_at,
+               (SELECT l.text FROM messages l WHERE l.chat = m.chat ORDER BY l.posted_at DESC, l.id DESC LIMIT 1) AS last_text,
+               (SELECT l.sender FROM messages l WHERE l.chat = m.chat ORDER BY l.posted_at DESC, l.id DESC LIMIT 1) AS last_sender,
+               COUNT(*) AS total,
+               SUM(m.deleted) AS deleted_count
+        FROM messages m
+        WHERE (:query = '' OR m.chat LIKE '%' || :query || '%' OR m.text LIKE '%' || :query || '%')
+        GROUP BY m.chat
+        ORDER BY last_at DESC
+        """
+    )
+    fun chats(query: String): Flow<List<ChatSummary>>
+
+    @Query("SELECT * FROM messages WHERE chat = :chat ORDER BY posted_at DESC, id DESC")
+    fun messagesOf(chat: String): Flow<List<MessageEntity>>
+
+    @Query(
+        """
+        SELECT * FROM messages
+        WHERE deleted = 1 AND (:query = '' OR chat LIKE '%' || :query || '%' OR sender LIKE '%' || :query || '%' OR text LIKE '%' || :query || '%')
+        ORDER BY deleted_at DESC, id DESC
+        """
+    )
+    fun deleted(query: String): Flow<List<MessageEntity>>
+
+    @Query("SELECT COUNT(*) FROM messages")
+    fun count(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM messages WHERE deleted = 1")
+    fun deletedCount(): Flow<Int>
+
+    @Query("DELETE FROM messages WHERE deleted = 0 AND captured_at < :cutoff")
+    suspend fun deleteCommonOlderThan(cutoff: Long): Int
+
+    @Query("DELETE FROM messages WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM messages WHERE chat = :chat")
+    suspend fun deleteChat(chat: String)
+
+    @Query("DELETE FROM messages")
+    suspend fun deleteAll()
+}
